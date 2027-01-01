@@ -2,7 +2,35 @@
 
 Offline application protocol analysis for **authorized, known, unauthenticated plaintext** on the same private LAN. Given a local Ethernet capture, an exact traffic direction and timestamped actions, net-rea proposes a small field model, cites the evidence and generates a pure Python encoder for simulation.
 
-Built by net-rea contributors · Python 3.11 standard library
+Built by net-rea contributors · Python 3.11 standard library · MIT
+
+> **Status: research preview.** The analyzer is deliberately strict: it only accepts a layout when every observation is explained exactly, and it refuses otherwise. In v0.1 that strictness also refuses most real smart-home protocols we tried (see below). Treat a rejection as "not supported yet", not as proof that the device has no simple control field.
+
+## Tested against real protocols
+
+Payloads below were produced by the real open-source client library talking to a local fake device (or built from the vendor's public format documentation), then wrapped into private-LAN pcaps with eight labelled brightness changes. Reproduce with [`tests/real_protocols/harness.py`](tests/real_protocols/harness.py).
+
+| Protocol | Source of bytes | Result | Why |
+| --- | --- | --- | --- |
+| Synthetic lamp / fan (`demo`) | built-in | ✅ accepted | exact linear / lookup, SUM8, sequence |
+| 1 value byte, exact scale | hand-built | ✅ accepted | |
+| prefix + value + SUM8 | hand-built | ✅ accepted | |
+| prefix + value, **0–100 → 0–255 with rounding** | hand-built | ❌ rejected | affine fit must be exact; rounding breaks it |
+| prefix + value + constant trailing byte | hand-built | ❌ rejected | any unexplained constant after the prefix disables encoding |
+| 16-bit little-endian value | hand-built | ❌ rejected | only single-byte fields |
+| Yeelight (TCP JSON lines) | `yeelight` library | ❌ rejected | `{"id","method","params":[…]}` – array params and string fields are refused |
+| WiZ (UDP JSON) | documented format | ❌ rejected | nested `params` object |
+| LIFX LAN (UDP binary) | `lifxlan` library | ❌ rejected | 49-byte header, 16-bit HSBK fields, no application checksum |
+| Magic Home / LEDENET (TCP binary) | `flux_led` library | ❌ rejected | rounded scale + constant mode bytes before the SUM8 trailer |
+| WLED realtime DRGB / WARLS (UDP) | documented format | ❌ rejected | rounded 0–255 scale, repeated RGB bytes, constant header bytes |
+
+Roadmap for v0.2, driven by these cases: tolerate rounding (`round`/`floor` of an affine model, still leave-one-out), allow operator-declared constant bytes anywhere, 16-bit fields in both byte orders, repeated-value channels (R=G=B), and JSON paths into nested objects and arrays.
+
+## Related projects
+
+- [usb-rea](https://github.com/emirmrkaljevic/usb-rea) – the same capture → labels → evidence → driver idea for USB gadgets; net-rea is its LAN-plaintext counterpart.
+- [REA: Reverse Engineer Anything](https://github.com/morluto/rea) – agent toolkit for apps, games, binaries and recorded traffic (pcap summaries via TShark). Broad inspection; net-rea only fits control-field models for one labelled LAN stream.
+- [Netzob](https://github.com/netzob/netzob) – academic protocol inference, modelling and fuzzing. Much more general; no action labels or Home Assistant output.
 
 ## Run from the checkout
 

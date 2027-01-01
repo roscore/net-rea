@@ -5,3 +5,4 @@ demo-output/
 *.pcap
 *.pcapng
 analysis-output/
+tests/real_protocols/cases/
